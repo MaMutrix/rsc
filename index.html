@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://fapi.binance.com https://api.bybit.com https://api.bitget.com https://api.gateio.ws https://www.okx.com https://api.hyperliquid.xyz https://ntfy.sh;" />
-  <title>Strict Multi-Exchange Reversal Scanner v15</title>
+  <title>Strict Multi-Exchange Reversal Scanner v20</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>
@@ -15,13 +15,13 @@
       theme: {
         extend: {
           fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'], mono: ['JetBrains Mono', 'ui-monospace', 'monospace'] },
-          colors: { terminal: { bg: '#070B12', card: '#0E1522', hover: '#152033', border: '#1E293B' } }
+          colors: { terminal: { bg: '#060A12', card: '#0C1320', hover: '#141F33', border: '#1E293B' } }
         }
       }
     }
   </script>
   <style>
-    body { background: #070B12; color: #F1F5F9; font-family: 'Inter', system-ui, sans-serif; overflow-x: hidden; }
+    body { background: radial-gradient(circle at top, #0E182B 0%, #060A12 58%); color: #F1F5F9; font-family: 'Inter', system-ui, sans-serif; overflow-x: hidden; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     @keyframes pulseRing {
       0% { transform: scale(0.85); opacity: 0.9; }
@@ -32,80 +32,109 @@
       content: ''; position: absolute; inset: 0; border-radius: 9999px;
       background-color: inherit; animation: pulseRing 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
     }
+    .thermo-track {
+      position: relative; height: 10px; border-radius: 9999px;
+      background: #0B1220; border: 1px solid rgba(255,255,255,0.14); overflow: hidden;
+    }
+    .thermo-fill { height: 100%; border-radius: 9999px; transition: width 0.35s ease; }
+    .thermo-ticks { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); pointer-events: none; }
+    .thermo-ticks > span { border-right: 1px solid rgba(255,255,255,0.28); }
+    .thermo-ticks > span:last-child { border-right: 0; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-terminal-bg text-slate-100 antialiased">
+<body class="min-h-screen flex flex-col text-slate-100 antialiased">
 
   <div id="banner" class="sticky top-0 z-40 border-b border-amber-500/40 bg-amber-950/90 backdrop-blur-md">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-black/50 border border-white/10 shrink-0">
-          <span id="lamp-red" class="w-3 h-3 rounded-full bg-red-950 border border-red-800/50"></span>
-          <span id="lamp-yellow" class="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_10px_#FBBF24] pulse-dot relative"></span>
-          <span id="lamp-green" class="w-3 h-3 rounded-full bg-emerald-950 border border-emerald-800/50"></span>
-        </div>
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="status-title" class="text-xs sm:text-sm font-bold uppercase text-amber-300">STRICT LIVE-SCAN...</span>
-            <span id="status-badge" class="px-2 py-0.5 rounded font-mono text-[11px] bg-black/40 border border-white/15 tabular-nums">0/4 Strict</span>
-            <span id="quarantine-badge" class="px-2 py-0.5 rounded font-mono text-[11px] bg-rose-950/60 border border-rose-500/40 text-rose-200 tabular-nums">0 verworfen</span>
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-black/50 border border-white/10 shrink-0">
+            <span id="lamp-red" class="w-3 h-3 rounded-full bg-red-950 border border-red-800/50"></span>
+            <span id="lamp-yellow" class="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_10px_#FBBF24] pulse-dot relative"></span>
+            <span id="lamp-green" class="w-3 h-3 rounded-full bg-emerald-950 border border-emerald-800/50"></span>
           </div>
-          <p id="status-sub" class="text-[11px] sm:text-xs text-slate-200/90 truncate">Vorfilter aktiv. Alarm im offenen Tab; Lockscreen-Push über ntfy + Cron.</p>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="status-title" class="text-xs sm:text-sm font-bold uppercase text-amber-300">STRICT LIVE-SCAN...</span>
+              <span id="status-badge" class="px-2 py-0.5 rounded font-mono text-[11px] bg-black/40 border border-white/15 tabular-nums">0/4 Strict</span>
+              <span id="quarantine-badge" class="px-2 py-0.5 rounded font-mono text-[11px] bg-rose-950/60 border border-rose-500/40 text-rose-200 tabular-nums">0 verworfen</span>
+            </div>
+            <p id="status-sub" class="text-[11px] sm:text-xs text-slate-200/90 truncate">v20 · 25-%-Thermometer mit Stufen-Verlauf &amp; Quittierung.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-alarm" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15">Alarm: Aus</button>
+          <button id="btn-alarm-test" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40">Test</button>
+          <button id="btn-clear-alarms" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15">Liste leeren</button>
+          <button id="btn-reload" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 disabled:opacity-50">Neu laden</button>
+          <select id="auto-refresh" class="px-2.5 py-1.5 rounded-lg text-xs bg-black/40 border border-white/15 text-slate-200">
+            <option value="0">Auto: Aus</option>
+            <option value="15">Auto: 15s</option>
+            <option value="30">Auto: 30s</option>
+            <option value="60">Auto: 60s</option>
+          </select>
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2 shrink-0">
-        <button id="btn-alarm" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15">Alarm: Aus</button>
-        <button id="btn-alarm-test" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40">Test</button>
-        <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs bg-black/40 border border-white/15 text-slate-200 cursor-pointer">
-          <input id="alarm-watch-only" type="checkbox" class="accent-emerald-400" />
-          <span>Nur Watch</span>
-        </label>
-        <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs bg-black/40 border border-white/15 text-slate-200 cursor-pointer">
-          <input id="use-proxy" type="checkbox" class="accent-cyan-400" />
-          <span>Proxy /api</span>
-        </label>
-        <button id="btn-reload" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 disabled:opacity-50">Live neu laden</button>
-        <select id="auto-refresh" class="px-2.5 py-1.5 rounded-lg text-xs bg-black/40 border border-white/15 text-slate-200">
-          <option value="0">Auto: Aus</option>
-          <option value="15">Auto: 15s</option>
-          <option value="30">Auto: 30s</option>
-          <option value="60">Auto: 60s</option>
-        </select>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
+        <div id="feed-health-bar" class="flex flex-wrap gap-1.5 text-[10px] font-mono"></div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label class="flex items-center gap-1.5 px-2 py-1 rounded bg-black/40 border border-white/15 text-slate-200 cursor-pointer">
+            <input id="alarm-early" type="checkbox" class="accent-amber-400" />
+            <span>Vorwarn 50%+</span>
+          </label>
+          <label class="flex items-center gap-1.5 px-2 py-1 rounded bg-black/40 border border-white/15 text-slate-200 cursor-pointer">
+            <input id="alarm-watch-only" type="checkbox" class="accent-emerald-400" />
+            <span>Nur Watch</span>
+          </label>
+          <label class="flex items-center gap-1.5 px-2 py-1 rounded bg-black/40 border border-white/15 text-slate-200 cursor-pointer">
+            <input id="use-proxy" type="checkbox" class="accent-cyan-400" />
+            <span>Proxy /api</span>
+          </label>
+        </div>
       </div>
     </div>
-    <div id="feed-health-bar" class="max-w-7xl mx-auto px-3 sm:px-6 pb-2 flex flex-wrap gap-1.5 text-[10px] font-mono"></div>
   </div>
 
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
-    <header class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-terminal-border pb-4">
-      <div>
-        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Strict Multi-Exchange Reversal Scanner v15</h1>
-        <p class="text-xs sm:text-sm text-slate-400 mt-1">
-          Vorfilter mit Extrem-Nähe, Gegen-Funding &amp; OI-Delta. Kein Einstiegssignal ohne Chart-Prüfung im 15m/1h.
-        </p>
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+    <header class="rounded-2xl bg-terminal-card/90 border border-terminal-border p-4 space-y-3">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+        <div>
+          <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-white">Reversal Scanner v20</h1>
+          <p class="text-xs text-slate-400">25-%-Stufen: S1 (0–24%) · S2 (25–49% Vorlauf) · S3 (50–74% Heiß) · S4 (75–100% Extrem).</p>
+        </div>
+        <button id="btn-reset-filters" type="button" class="self-start md:self-auto px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10">Filter zurücksetzen</button>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <input id="q" type="text" placeholder="Symbol (z. B. BTC, MAGMA)..." class="px-3 py-2 rounded-lg bg-terminal-card border border-terminal-border text-xs sm:text-sm text-white w-full sm:w-44" />
-        <input id="ntfy-topic" type="text" placeholder="Optionales ntfy-Topic..." class="px-3 py-2 rounded-lg bg-terminal-card border border-terminal-border text-xs sm:text-sm text-white w-full sm:w-44" />
-        <select id="setup" class="px-3 py-2 rounded-lg bg-terminal-card border border-terminal-border text-xs sm:text-sm text-slate-200">
-          <option value="ALL">Alle Kandidaten</option>
-          <option value="FADE_SHORT">Extrem-Move Up (Fade)</option>
-          <option value="FADE_LONG">Extrem-Move Down (Fade)</option>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2">
+        <input id="q" type="text" placeholder="Symbol (BTC...)" class="px-3 py-2 rounded-lg bg-terminal-bg border border-terminal-border text-xs text-white" />
+        <input id="ntfy-topic" type="text" placeholder="ntfy-Topic..." class="px-3 py-2 rounded-lg bg-terminal-bg border border-terminal-border text-xs text-white" />
+        <select id="stage-filter" class="px-2.5 py-2 rounded-lg bg-terminal-bg border border-terminal-border text-xs text-slate-200">
+          <option value="ALL">Stufe: Alle</option>
+          <option value="LEAD">Vorlauf (25–74%)</option>
+          <option value="S2">S2 Vorlauf</option>
+          <option value="S3">S3 Heiß</option>
+          <option value="S4">S4 Extrem</option>
+        </select>
+        <select id="setup" class="px-2.5 py-2 rounded-lg bg-terminal-bg border border-terminal-border text-xs text-slate-200">
+          <option value="ALL">Alle Setups</option>
+          <option value="FADE_SHORT">Up (Fade)</option>
+          <option value="FADE_LONG">Down (Fade)</option>
           <option value="WATCH">Nur Watchlist</option>
         </select>
-        <select id="verdict-filter" class="px-3 py-2 rounded-lg bg-terminal-card border border-terminal-border text-xs sm:text-sm text-slate-200">
+        <select id="verdict-filter" class="px-2.5 py-2 rounded-lg bg-terminal-bg border border-terminal-border text-xs text-slate-200">
           <option value="ALL">Vorprüfung: Alle</option>
           <option value="CHECK">CHECK: REVERSAL</option>
           <option value="TREND">VORSICHT: TREND</option>
-          <option value="NA">WARTEN / KEIN TRIGGER</option>
+          <option value="NA">WARTEN</option>
         </select>
-        <select id="sort" class="px-3 py-2 rounded-lg bg-terminal-card border border-terminal-border text-xs sm:text-sm text-slate-200">
+        <select id="sort" class="px-2.5 py-2 rounded-lg bg-terminal-bg border border-terminal-border text-xs text-slate-200">
+          <option value="thermo">Sort: Thermometer</option>
           <option value="score">Sort: Score</option>
           <option value="absMove">Sort: |24h %|</option>
-          <option value="stretch">Sort: Range-Stretch</option>
-          <option value="vol">Sort: Quote-Vol</option>
+          <option value="stretch">Sort: Stretch</option>
+          <option value="vol">Sort: Volumen</option>
         </select>
-        <select id="minMove" class="px-3 py-2 rounded-lg bg-terminal-card border border-terminal-border text-xs sm:text-sm text-slate-200">
+        <select id="minMove" class="px-2.5 py-2 rounded-lg bg-terminal-bg border border-terminal-border text-xs text-slate-200">
           <option value="8">Min. 8%</option>
           <option value="15" selected>Min. 15%</option>
           <option value="30">Min. 30%</option>
@@ -113,38 +142,38 @@
       </div>
     </header>
 
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <div class="p-3.5 rounded-xl bg-terminal-card border border-terminal-border">
-        <div class="text-[11px] uppercase text-slate-400">Validierte Treffer</div>
-        <div id="kpi-count" class="text-xl font-bold font-mono text-white mt-1 tabular-nums">0 / 0</div>
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div class="p-3 rounded-xl bg-terminal-card border border-terminal-border">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Treffer</div>
+        <div id="kpi-count" class="text-lg sm:text-xl font-bold font-mono text-white mt-0.5 tabular-nums">0 / 0</div>
       </div>
-      <div class="p-3.5 rounded-xl bg-terminal-card border border-terminal-border">
-        <div class="text-[11px] uppercase text-slate-400">Max. Score</div>
-        <div id="kpi-max" class="text-xl font-bold font-mono text-emerald-400 mt-1 tabular-nums">0</div>
+      <div class="p-3 rounded-xl bg-terminal-card border border-terminal-border">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Im Vorlauf (S2–S3)</div>
+        <div id="kpi-lead" class="text-lg sm:text-xl font-bold font-mono text-amber-300 mt-0.5 tabular-nums">0</div>
       </div>
-      <div class="p-3.5 rounded-xl bg-terminal-card border border-terminal-border">
-        <div class="text-[11px] uppercase text-slate-400">Strict-Börsen</div>
-        <div id="kpi-ex" class="text-sm sm:text-base font-bold font-mono text-cyan-300 mt-1 truncate">0/4</div>
+      <div class="p-3 rounded-xl bg-terminal-card border border-terminal-border">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Alarm-Coins</div>
+        <div id="kpi-alarms" class="text-lg sm:text-xl font-bold font-mono text-rose-300 mt-0.5 tabular-nums">0</div>
       </div>
-      <div class="p-3.5 rounded-xl bg-terminal-card border border-terminal-border">
-        <div class="text-[11px] uppercase text-slate-400">Letzter Scan</div>
-        <div id="kpi-time" class="text-sm font-semibold text-amber-300 mt-1 truncate">-</div>
+      <div class="p-3 rounded-xl bg-terminal-card border border-terminal-border">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Letzter Scan</div>
+        <div id="kpi-time" class="text-sm sm:text-base font-semibold font-mono text-cyan-300 mt-1 truncate">-</div>
       </div>
     </section>
 
-    <section class="rounded-xl bg-terminal-card border border-terminal-border overflow-hidden">
+    <section class="rounded-2xl bg-terminal-card border border-terminal-border overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
-            <tr class="border-b border-terminal-border bg-black/30 text-[11px] uppercase text-slate-400">
-              <th class="py-3 px-3 sm:px-4">Pair (Quelle)</th>
-              <th class="py-3 px-3 sm:px-4">Kandidat &amp; Vorprüfung</th>
-              <th class="py-3 px-3 sm:px-4 text-right">Preis</th>
-              <th class="py-3 px-3 sm:px-4 text-right">24h %</th>
-              <th class="py-3 px-3 sm:px-4 text-right">Stretch</th>
-              <th class="py-3 px-3 sm:px-4 text-right">Quote Vol</th>
-              <th class="py-3 px-3 sm:px-4 text-right">Funding / Börsen</th>
-              <th class="py-3 px-3 sm:px-4 text-right">Score</th>
+            <tr class="border-b border-terminal-border bg-black/35 text-[10px] uppercase tracking-wider text-slate-400">
+              <th class="py-3 px-3">Pair</th>
+              <th class="py-3 px-3">Thermometer (25%)</th>
+              <th class="py-3 px-3">Status &amp; Rücklauf</th>
+              <th class="py-3 px-3 text-right">Preis</th>
+              <th class="py-3 px-3 text-right">24h %</th>
+              <th class="py-3 px-3 text-right">Stretch</th>
+              <th class="py-3 px-3 text-right">Funding</th>
+              <th class="py-3 px-3 text-right">Score</th>
             </tr>
           </thead>
           <tbody id="tbody" class="divide-y divide-terminal-border text-xs sm:text-sm tabular-nums">
@@ -156,7 +185,7 @@
   </main>
 
   <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3">
-    <div class="w-full max-w-md rounded-xl bg-terminal-card border border-slate-700 p-4 space-y-3 max-h-[90vh] overflow-y-auto">
+    <div class="w-full max-w-md rounded-2xl bg-terminal-card border border-slate-700 p-4 space-y-3 max-h-[90vh] overflow-y-auto">
       <div class="flex items-start justify-between border-b border-terminal-border pb-2">
         <div>
           <h2 id="m-title" class="text-base font-bold text-white"></h2>
@@ -164,20 +193,21 @@
         </div>
         <button id="m-close" type="button" class="px-2.5 py-1 rounded bg-white/10 text-xs">Schließen</button>
       </div>
+      <div id="m-thermo-box" class="rounded-xl bg-black/40 border border-white/10 p-3 space-y-2"></div>
       <div id="m-body" class="text-xs space-y-2 text-slate-200 tabular-nums"></div>
-      <div id="m-oi-box" class="rounded-lg bg-cyan-950/35 border border-cyan-500/30 px-3 py-2 font-mono text-[11px] text-cyan-200">
+      <div id="m-oi-box" class="rounded-xl bg-cyan-950/35 border border-cyan-500/30 px-3 py-2 font-mono text-[11px] text-cyan-200">
         OI-Check: Bereit.
       </div>
-      <div class="rounded-lg bg-black/35 border border-white/10 p-3 space-y-2 text-xs">
+      <div class="rounded-xl bg-black/35 border border-white/10 p-3 space-y-2 text-xs">
         <div class="font-semibold text-slate-200">Kontext &amp; Schnell-Check</div>
         <div id="m-diag" class="text-slate-300 leading-relaxed"></div>
         <div class="flex flex-wrap gap-1.5 pt-1">
           <a id="m-news-google" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/15 text-slate-100">Google News</a>
           <a id="m-news-x" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/15 text-slate-100">X Suche</a>
-          <a id="m-cg" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/15 text-slate-100">CoinGecko Suche</a>
+          <a id="m-cg" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/15 text-slate-100">CoinGecko</a>
         </div>
         <div class="pt-1">
-          <label for="m-note" class="block text-[11px] text-slate-400 mb-1">Eigene Notiz (lokal, unverschlüsselt)</label>
+          <label for="m-note" class="block text-[11px] text-slate-400 mb-1">Eigene Notiz (lokal)</label>
           <textarea id="m-note" rows="2" placeholder="Wick-Rejection, Funding, OI..." class="w-full rounded bg-terminal-bg border border-terminal-border px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500"></textarea>
         </div>
       </div>
@@ -189,8 +219,9 @@
   </div>
 
   <script>
-    const KEY = 'strict_liq_multi_v15';
+    const KEY = 'strict_liq_multi_v20';
     const OI_KEY = 'strict_liq_oi_snap_v3';
+    const STAGE_KEY = 'strict_liq_stage_hist_v1';
     const MIN_MANUAL_GAP_MS = 3000;
     const FEED_COOLDOWN_MS = 45000;
     const RATE_WINDOW_MS = 60000;
@@ -205,12 +236,13 @@
     const state = {
       rows: [], feeds: [], rejected: 0, lastTime: null, lastScanStart: 0, inFlight: false,
       selected: null, oiSeq: 0, oiSession: new Map(), feedCooldowns: new Map(), feedCalls: new Map(),
-      watch: new Set(), notes: {}, autoSec: 0, useProxy: false, alarmEnabled: false, alarmWatchOnly: false, ntfyTopic: '', timer: null
+      watch: new Set(), notes: {}, autoSec: 0, useProxy: false, alarmEnabled: false, alarmEarly: true, alarmWatchOnly: false, ntfyTopic: '', timer: null
     };
 
-    const alarmState = { lastAlert: new Map(), audioCtx: null };
+    const alarmState = { lastAlert: new Map(), triggered: new Map(), ackStage: new Map(), audioCtx: null };
 
     let oiHistory = {};
+    let stageHistory = {};
     try {
       const s = JSON.parse(localStorage.getItem(KEY) || '{}');
       if (Array.isArray(s.watch)) state.watch = new Set(s.watch.filter(x => typeof x === 'string'));
@@ -218,31 +250,78 @@
       if ([0, 15, 30, 60].includes(Number(s.autoSec))) state.autoSec = Number(s.autoSec);
       if (typeof s.useProxy === 'boolean') state.useProxy = s.useProxy;
       if (typeof s.alarmEnabled === 'boolean') state.alarmEnabled = s.alarmEnabled;
+      if (typeof s.alarmEarly === 'boolean') state.alarmEarly = s.alarmEarly;
       if (typeof s.alarmWatchOnly === 'boolean') state.alarmWatchOnly = s.alarmWatchOnly;
       if (typeof s.ntfyTopic === 'string') state.ntfyTopic = cleanTopic(s.ntfyTopic);
     } catch {}
     try {
       const rawOi = JSON.parse(localStorage.getItem(OI_KEY) || '{}');
       if (rawOi && typeof rawOi === 'object') oiHistory = rawOi;
+      const rawSt = JSON.parse(localStorage.getItem(STAGE_KEY) || '{}');
+      if (rawSt && typeof rawSt === 'object') stageHistory = rawSt;
     } catch {}
 
     function saveState() {
       try {
         localStorage.setItem(KEY, JSON.stringify({
-          watch: Array.from(state.watch),
-          notes: state.notes,
-          autoSec: state.autoSec,
-          useProxy: state.useProxy,
-          alarmEnabled: state.alarmEnabled,
-          alarmWatchOnly: state.alarmWatchOnly,
-          ntfyTopic: state.ntfyTopic
+          watch: Array.from(state.watch), notes: state.notes, autoSec: state.autoSec,
+          useProxy: state.useProxy, alarmEnabled: state.alarmEnabled, alarmEarly: state.alarmEarly,
+          alarmWatchOnly: state.alarmWatchOnly, ntfyTopic: state.ntfyTopic
         }));
       } catch {}
     }
 
+    function saveStageHistory() {
+      try {
+        const entries = Object.entries(stageHistory).slice(-300);
+        stageHistory = Object.fromEntries(entries);
+        localStorage.setItem(STAGE_KEY, JSON.stringify(stageHistory));
+      } catch {}
+    }
+
+    function calcPullbackTargets(r) {
+      const span = Math.max(0, r.high - r.low);
+      if (!Number.isFinite(span) || span <= 0) return null;
+      const isShortFade = r.changePct >= 0;
+      return {
+        f382: isShortFade ? r.high - span * 0.382 : r.low + span * 0.382,
+        f500: isShortFade ? r.high - span * 0.500 : r.low + span * 0.500,
+        f618: isShortFade ? r.high - span * 0.618 : r.low + span * 0.618,
+        mid: isShortFade ? r.high - span * 0.500 : r.low + span * 0.500
+      };
+    }
+
+    function calcThermometer(r, ev) {
+      const isShortFade = r.changePct >= 0;
+      const dist = isShortFade ? ev.distToHighPct : ev.distToLowPct;
+      const proxPts = Math.max(0, Math.min(35, Math.round((1 - Math.min(dist, 25) / 25) * 35)));
+      const stretchPts = Math.max(0, Math.min(25, Math.round((Math.min(ev.stretch, 75) / 75) * 25)));
+      let fundPts = 0;
+      if (Number.isFinite(r.funding)) {
+        const opposite = isShortFade ? -(r.funding * 100) : (r.funding * 100);
+        if (opposite >= 0.05) fundPts = 25;
+        else if (opposite >= 0.02) fundPts = 20;
+        else if (opposite >= 0.005) fundPts = 14;
+        else if (opposite >= -0.02) fundPts = 8;
+      }
+      const liqPts = (r.quoteVol >= 5e8 ? 10 : r.quoteVol >= 1e8 ? 7 : r.quoteVol >= 2e7 ? 5 : 2) + Math.min(5, r.exchanges.length * 2);
+      const pct = Math.max(0, Math.min(100, proxPts + stretchPts + fundPts + liqPts));
+      const stage = pct >= 75 ? 'S4' : pct >= 50 ? 'S3' : pct >= 25 ? 'S2' : 'S1';
+      const prevStage = stageHistory[r.key]?.stage || stage;
+      const trend = stage > prevStage ? '↑' : stage < prevStage ? '↓' : '→';
+      const histLabel = prevStage !== stage ? `${prevStage}→${stage}` : `${stage} ${trend}`;
+      stageHistory[r.key] = { stage, ts: Date.now() };
+
+      if (stage === 'S4') return { pct, stage, prevStage, histLabel, label: 'S4 Extrem', hint: 'Bruch nah', barColor: 'linear-gradient(90deg, #F97316, #EF4444)', textCls: 'text-rose-400', proxPts, stretchPts, fundPts, liqPts };
+      if (stage === 'S3') return { pct, stage, prevStage, histLabel, label: 'S3 Heiß', hint: 'Setup bereit', barColor: 'linear-gradient(90deg, #EAB308, #F97316)', textCls: 'text-orange-300', proxPts, stretchPts, fundPts, liqPts };
+      if (stage === 'S2') return { pct, stage, prevStage, histLabel, label: 'S2 Vorlauf', hint: 'Chart öffnen', barColor: 'linear-gradient(90deg, #22C55E, #EAB308)', textCls: 'text-amber-300', proxPts, stretchPts, fundPts, liqPts };
+      return { pct, stage, prevStage, histLabel, label: 'S1 Kühl', hint: 'Beobachten', barColor: 'linear-gradient(90deg, #0EA5E9, #22C55E)', textCls: 'text-sky-300', proxPts, stretchPts, fundPts, liqPts };
+    }
+
+    const fmtPrice = n => n >= 1 ? '$' + n.toFixed(2) : n >= 0.01 ? '$' + n.toFixed(4) : '$' + n.toFixed(6);
+
     function updateAlarmButton() {
       const btn = document.getElementById('btn-alarm');
-      if (!btn) return;
       btn.textContent = state.alarmEnabled ? 'Alarm: An' : 'Alarm: Aus';
       btn.className = state.alarmEnabled
         ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/25 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-500/50'
@@ -250,23 +329,18 @@
     }
 
     async function ensureAudioAndNotify() {
-      if ('Notification' in window && Notification.permission === 'default') {
-        await Notification.requestPermission().catch(() => {});
-      }
+      if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission().catch(() => {});
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (Ctx) {
         alarmState.audioCtx = alarmState.audioCtx || new Ctx();
-        if (alarmState.audioCtx.state === 'suspended') {
-          await alarmState.audioCtx.resume().catch(() => {});
-        }
+        if (alarmState.audioCtx.state === 'suspended') await alarmState.audioCtx.resume().catch(() => {});
       }
     }
 
     async function toggleAlarm() {
       state.alarmEnabled = !state.alarmEnabled;
       if (state.alarmEnabled) await ensureAudioAndNotify();
-      saveState();
-      updateAlarmButton();
+      saveState(); updateAlarmButton();
     }
 
     function playAlertTone() {
@@ -274,16 +348,14 @@
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       [880, 1318.5, 880].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, now + idx * 0.14);
         gain.gain.setValueAtTime(0.001, now + idx * 0.14);
         gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.14 + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.35);
         osc.connect(gain).connect(ctx.destination);
-        osc.start(now + idx * 0.14);
-        osc.stop(now + idx * 0.14 + 0.38);
+        osc.start(now + idx * 0.14); osc.stop(now + idx * 0.14 + 0.38);
       });
     }
 
@@ -291,24 +363,25 @@
       const topic = cleanTopic(state.ntfyTopic);
       if (!topic) return;
       await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
-        method: 'POST',
-        headers: { Title: title, Priority: 'high', Tags: 'rotating_light' },
-        body
+        method: 'POST', headers: { Title: title, Priority: 'high', Tags: 'rotating_light' }, body
       }).catch(() => {});
     }
 
     function triggerCoinAlarm(r, force = false) {
       if (!force && !state.alarmEnabled) return;
       const now = Date.now();
+      const stage = r.thermo?.stage || 'S3';
+      const ack = alarmState.ackStage.get(r.key);
+      if (!force && ack === stage) return;
       const prev = alarmState.lastAlert.get(r.key) || 0;
       if (!force && now - prev < ALARM_COOLDOWN_MS) return;
       alarmState.lastAlert.set(r.key, now);
+      alarmState.triggered.set(r.key, { ts: now, pct: Math.abs(r.changePct), stage });
       playAlertTone();
-      if (navigator.vibrate) {
-        try { navigator.vibrate([250, 100, 250, 100, 350]); } catch {}
-      }
-      const title = `Reversal-Check: ${r.symbol}`;
-      const body = `${r.ev.setupLabel} · ${r.changePct >= 0 ? '+' : ''}${r.changePct.toFixed(1)}% · Score ${r.ev.total}`;
+      if (navigator.vibrate) { try { navigator.vibrate([250, 100, 250, 100, 350]); } catch {} }
+      const pb = calcPullbackTargets(r);
+      const title = `Reversal-Radar: ${r.symbol}`;
+      const body = `${r.ev.setupLabel} · ${r.changePct >= 0 ? '+' : ''}${r.changePct.toFixed(1)}% · ${r.thermo.label}${pb ? ` · ~${fmtPrice(pb.mid)}` : ''}`;
       if ('Notification' in window && Notification.permission === 'granted') {
         try { new Notification(title, { body, tag: r.key, renotify: true }); } catch {}
       }
@@ -317,38 +390,27 @@
 
     async function testAlarm() {
       await ensureAudioAndNotify();
-      const sample = state.rows.find(r => r.verdict?.code === 'CHECK') || state.rows[0] || {
-        key: 'TESTUSDT', symbol: 'TESTUSDT', changePct: 42.5, ev: { setupLabel: 'Test-Alarm', total: 88 }
+      const sample = state.rows.find(r => r.thermo?.pct >= 50) || state.rows[0] || {
+        key: 'TESTUSDT', symbol: 'TESTUSDT', changePct: 38.5, last: 1.25, high: 1.45, low: 0.85,
+        ev: { setupLabel: 'Test-Vorlauf' }, thermo: { pct: 58, stage: 'S3', label: 'S3 Heiß' }
       };
-      triggerCoinAlarm(sample, true);
+      triggerCoinAlarm(sample, true); render();
     }
 
     function checkAlarmsAfterScan() {
       if (!state.alarmEnabled) return;
-      const hits = state.rows.filter(r => r.verdict?.code === 'CHECK' && (!state.alarmWatchOnly || state.watch.has(r.key)));
+      const hits = state.rows
+        .filter(r => {
+          if (state.alarmWatchOnly && !state.watch.has(r.key)) return false;
+          if (r.verdict?.code === 'CHECK') return true;
+          return state.alarmEarly && r.thermo && r.thermo.pct >= 50;
+        })
+        .sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
       hits.slice(0, 3).forEach(r => triggerCoinAlarm(r, false));
     }
 
-    function saveOiHistory() {
-      try {
-        const entries = Object.entries(oiHistory)
-          .filter(([, v]) => v && Number.isFinite(v.oi) && Number.isFinite(v.ts))
-          .sort((a, b) => b[1].ts - a[1].ts)
-          .slice(0, 300);
-        oiHistory = Object.fromEntries(entries);
-        localStorage.setItem(OI_KEY, JSON.stringify(oiHistory));
-      } catch {}
-    }
-
-    function formatErr(err) {
-      if (!err) return 'Unbekannt';
-      if (err.name === 'AbortError') return 'Timeout';
-      return err.message || 'CORS/Netzwerk';
-    }
-
-    function feedUrl(feedKey, directUrl) {
-      return state.useProxy ? `/api/feeds?source=${encodeURIComponent(feedKey)}` : directUrl;
-    }
+    function formatErr(err) { return !err ? 'Unbekannt' : err.name === 'AbortError' ? 'Timeout' : (err.message || 'CORS/Netzwerk'); }
+    function feedUrl(feedKey, directUrl) { return state.useProxy ? `/api/feeds?source=${encodeURIComponent(feedKey)}` : directUrl; }
 
     function checkHardRateLimit(feedName) {
       if (!feedName) return;
@@ -360,14 +422,12 @@
         state.feedCooldowns.set(feedName, now + FEED_COOLDOWN_MS);
         throw new Error(`Rate-Cap (${MAX_FEED_CALLS_PER_MIN}/min)`);
       }
-      calls.push(now);
-      state.feedCalls.set(feedName, calls);
+      calls.push(now); state.feedCalls.set(feedName, calls);
     }
 
     async function fetchJson(url, opts = {}, ms = 9000, feedName = '') {
       checkHardRateLimit(feedName);
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), ms);
+      const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), ms);
       try {
         const r = await fetch(url, { ...opts, signal: ctrl.signal, cache: 'no-store' });
         if (r.status === 429 && feedName) state.feedCooldowns.set(feedName, Date.now() + FEED_COOLDOWN_MS);
@@ -377,9 +437,7 @@
     }
 
     async function fetchBinanceOi(symbol) {
-      const url = state.useProxy
-        ? `/api/feeds?source=binance_oi&symbol=${encodeURIComponent(symbol)}`
-        : `https://fapi.binance.com/fapi/v1/openInterest?symbol=${encodeURIComponent(symbol)}`;
+      const url = state.useProxy ? `/api/feeds?source=binance_oi&symbol=${encodeURIComponent(symbol)}` : `https://fapi.binance.com/fapi/v1/openInterest?symbol=${encodeURIComponent(symbol)}`;
       const j = await fetchJson(url, {}, 6000, 'BinanceOI');
       const oi = Number(j?.openInterest);
       if (!Number.isFinite(oi) || oi <= 0) throw new Error('OI ungültig');
@@ -387,143 +445,119 @@
     }
 
     function evaluateOiCascade(symbol, currentOi, changePct, funding) {
-      const prev = oiHistory[symbol];
-      const now = Date.now();
+      const prev = oiHistory[symbol], now = Date.now();
       if (!prev || !Number.isFinite(prev.oi) || prev.oi <= 0) {
         oiHistory[symbol] = { oi: currentOi, ts: now };
-        saveOiHistory();
-        return { status: 'BASELINE', text: `OI-Baseline (${currentOi.toLocaleString('en-US')}) – Delta ab nächstem Check.` };
+        return { text: `OI-Baseline (${currentOi.toLocaleString('en-US')}) – Delta ab nächstem Check.` };
       }
       const deltaPct = ((currentOi - prev.oi) / prev.oi) * 100;
       const ageMin = Math.max(0.1, (now - prev.ts) / 60000);
-      const fundPct = Number.isFinite(funding) ? funding * 100 : null;
-      if (now - prev.ts >= OI_MIN_BASELINE_MS) {
-        oiHistory[symbol] = { oi: currentOi, ts: now };
-        saveOiHistory();
-      }
-      if (deltaPct <= -3 && Math.abs(changePct) >= 15) return { status: 'FLUSH', text: `OI-Abbau ${deltaPct.toFixed(2)}% in ${ageMin.toFixed(1)} Min. – eher Erschöpfung.` };
-      if (deltaPct >= 5 && ((changePct > 0 && (fundPct == null || fundPct >= 0.05)) || (changePct < 0 && (fundPct == null || fundPct <= -0.05)))) {
-        return { status: 'TREND', text: `OI-Aufbau +${deltaPct.toFixed(2)}% in ${ageMin.toFixed(1)} Min. – Trend-Positionierung.` };
-      }
-      return { status: 'MIXED', text: `OI-Delta ${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(2)}% in ${ageMin.toFixed(1)} Min. – kein klares Signal.` };
+      if (now - prev.ts >= OI_MIN_BASELINE_MS) oiHistory[symbol] = { oi: currentOi, ts: now };
+      if (deltaPct <= -3 && Math.abs(changePct) >= 15) return { text: `OI-Abbau ${deltaPct.toFixed(2)}% in ${ageMin.toFixed(1)} Min. – Erschöpfung.` };
+      if (deltaPct >= 5) return { text: `OI-Aufbau +${deltaPct.toFixed(2)}% in ${ageMin.toFixed(1)} Min. – Trend-Sprit.` };
+      return { text: `OI-Delta ${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(2)}% in ${ageMin.toFixed(1)} Min.` };
     }
 
-    function normKey(sym) {
-      const clean = String(sym || '').toUpperCase().replace(/_USDT$|USDT$|-USDT-SWAP$/g, '').replace(/[^A-Z0-9]/g, '');
-      return clean ? clean + 'USDT' : '';
-    }
+    const normKey = sym => {
+      const c = String(sym || '').toUpperCase().replace(/_USDT$|USDT$|-USDT-SWAP$/g, '').replace(/[^A-Z0-9]/g, '');
+      return c ? c + 'USDT' : '';
+    };
 
-    function isValidStrict(it) {
-      if (!it || !it.key || it.key === 'USDT') return false;
-      if (!Number.isFinite(it.last) || it.last <= 0) return false;
-      if (!Number.isFinite(it.high) || !Number.isFinite(it.low) || it.low <= 0 || it.high < it.low) return false;
-      if (it.last < it.low * 0.995 || it.last > it.high * 1.005) return false;
-      if (!Number.isFinite(it.changePct) || !Number.isFinite(it.quoteVol) || it.quoteVol <= 0) return false;
-      return true;
-    }
+    const isValidStrict = it => it && it.key && it.key !== 'USDT' && Number.isFinite(it.last) && it.last > 0
+      && Number.isFinite(it.high) && Number.isFinite(it.low) && it.low > 0 && it.high >= it.low
+      && it.last >= it.low * 0.995 && it.last <= it.high * 1.005
+      && Number.isFinite(it.changePct) && Number.isFinite(it.quoteVol) && it.quoteVol > 0;
 
     async function loadBinance() {
       const tickers = await fetchJson(feedUrl('binance', 'https://fapi.binance.com/fapi/v1/ticker/24hr'), {}, 9000, 'Binance');
-      if (!Array.isArray(tickers) || !tickers.length) throw new Error('Leere Ticker-Antwort');
       let fundingOk = true;
       const premiums = await fetchJson(feedUrl('binance_premium', 'https://fapi.binance.com/fapi/v1/premiumIndex'), {}, 7000, 'Binance').catch(() => { fundingOk = false; return []; });
       const fundMap = new Map((Array.isArray(premiums) ? premiums : []).map(p => [p.symbol, Number(p.lastFundingRate)]));
-      const rows = tickers.filter(x => x && typeof x.symbol === 'string' && x.symbol.endsWith('USDT')).map(x => ({
-        key: normKey(x.symbol), symbol: x.symbol, exchange: 'Binance',
-        last: Number(x.lastPrice), changePct: Number(x.priceChangePercent),
-        high: Number(x.highPrice), low: Number(x.lowPrice), quoteVol: Number(x.quoteVolume),
-        funding: fundMap.has(x.symbol) ? fundMap.get(x.symbol) : null
-      }));
-      if (!rows.length) throw new Error('Keine USDT-Pairs');
-      return { rows, note: fundingOk ? 'Funding OK' : 'Funding N/A' };
+      return {
+        rows: tickers.filter(x => x?.symbol?.endsWith('USDT')).map(x => ({
+          key: normKey(x.symbol), symbol: x.symbol, exchange: 'Binance', last: Number(x.lastPrice),
+          changePct: Number(x.priceChangePercent), high: Number(x.highPrice), low: Number(x.lowPrice),
+          quoteVol: Number(x.quoteVolume), funding: fundMap.has(x.symbol) ? fundMap.get(x.symbol) : null
+        })),
+        note: fundingOk ? 'Funding OK' : 'Funding N/A'
+      };
     }
 
     async function loadBybit() {
       const j = await fetchJson(feedUrl('bybit', 'https://api.bybit.com/v5/market/tickers?category=linear'), {}, 9000, 'Bybit');
-      const list = j?.result?.list;
-      if (!Array.isArray(list) || !list.length) throw new Error('Leere Antwort');
-      const rows = list.filter(x => x && typeof x.symbol === 'string' && x.symbol.endsWith('USDT')).map(x => ({
-        key: normKey(x.symbol), symbol: x.symbol, exchange: 'Bybit',
-        last: Number(x.lastPrice), changePct: Number(x.price24hPcnt) * 100,
-        high: Number(x.highPrice24h), low: Number(x.lowPrice24h), quoteVol: Number(x.turnover24h),
-        funding: x.fundingRate != null ? Number(x.fundingRate) : null
-      }));
-      if (!rows.length) throw new Error('Keine USDT-Pairs');
-      return { rows, note: 'Linear OK' };
+      return {
+        rows: (j?.result?.list || []).filter(x => x?.symbol?.endsWith('USDT')).map(x => ({
+          key: normKey(x.symbol), symbol: x.symbol, exchange: 'Bybit', last: Number(x.lastPrice),
+          changePct: Number(x.price24hPcnt) * 100, high: Number(x.highPrice24h), low: Number(x.lowPrice24h),
+          quoteVol: Number(x.turnover24h), funding: x.fundingRate != null ? Number(x.fundingRate) : null
+        })),
+        note: 'Linear OK'
+      };
     }
 
     async function loadBitget() {
       const j = await fetchJson(feedUrl('bitget', 'https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES'), {}, 9000, 'Bitget');
-      const list = j?.data;
-      if (!Array.isArray(list) || !list.length) throw new Error('Leere Antwort');
-      const rows = list.filter(x => x && typeof x.symbol === 'string' && x.symbol.endsWith('USDT')).map(x => ({
-        key: normKey(x.symbol), symbol: x.symbol, exchange: 'Bitget',
-        last: Number(x.lastPr), changePct: Number(x.change24h) * 100,
-        high: Number(x.high24h), low: Number(x.low24h), quoteVol: Number(x.quoteVolume),
-        funding: x.fundingRate != null ? Number(x.fundingRate) : null
-      }));
-      if (!rows.length) throw new Error('Keine USDT-Pairs');
-      return { rows, note: 'Futures OK' };
+      return {
+        rows: (j?.data || []).filter(x => x?.symbol?.endsWith('USDT')).map(x => ({
+          key: normKey(x.symbol), symbol: x.symbol, exchange: 'Bitget', last: Number(x.lastPr),
+          changePct: Number(x.change24h) * 100, high: Number(x.high24h), low: Number(x.low24h),
+          quoteVol: Number(x.quoteVolume), funding: x.fundingRate != null ? Number(x.fundingRate) : null
+        })),
+        note: 'Futures OK'
+      };
     }
 
     async function loadGate() {
       const list = await fetchJson(feedUrl('gate', 'https://api.gateio.ws/api/v4/futures/usdt/tickers'), {}, 9000, 'Gate.io');
-      if (!Array.isArray(list) || !list.length) throw new Error('Leere Antwort');
-      const rows = list.filter(x => x && typeof x.contract === 'string' && x.contract.endsWith('_USDT')).map(x => ({
-        key: normKey(x.contract), symbol: x.contract.replace('_',''), exchange: 'Gate.io',
-        last: Number(x.last), changePct: Number(x.change_percentage),
-        high: Number(x.high_24h), low: Number(x.low_24h), quoteVol: Number(x.volume_24h_quote),
-        funding: x.funding_rate != null ? Number(x.funding_rate) : null
-      }));
-      if (!rows.length) throw new Error('Keine USDT-Pairs');
-      return { rows, note: 'USDT OK' };
+      return {
+        rows: (list || []).filter(x => x?.contract?.endsWith('_USDT')).map(x => ({
+          key: normKey(x.contract), symbol: x.contract.replace('_',''), exchange: 'Gate.io', last: Number(x.last),
+          changePct: Number(x.change_percentage), high: Number(x.high_24h), low: Number(x.low_24h),
+          quoteVol: Number(x.volume_24h_quote), funding: x.funding_rate != null ? Number(x.funding_rate) : null
+        })),
+        note: 'USDT OK'
+      };
     }
 
     async function probeOkx() {
       const j = await fetchJson(feedUrl('okx', 'https://www.okx.com/api/v5/market/tickers?instType=SWAP'), {}, 7000, 'OKX');
-      if (!Array.isArray(j?.data)) throw new Error('Ungültige Antwort');
-      return { count: j.data.length, reason: 'Kein direktes Quote-Vol' };
+      return { count: Array.isArray(j?.data) ? j.data.length : 0, reason: 'Kein Quote-Vol' };
     }
 
     async function probeHyperliquid() {
       const j = await fetchJson(feedUrl('hyperliquid', 'https://api.hyperliquid.xyz/info'), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'metaAndAssetCtxs' })
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'metaAndAssetCtxs' })
       }, 7000, 'Hyperliquid');
-      if (!Array.isArray(j) || j.length < 2) throw new Error('Ungültige Antwort');
-      return { count: Array.isArray(j[0]?.universe) ? j[0].universe.length : 0, reason: 'Kein 24h High/Low' };
+      return { count: Array.isArray(j?.[0]?.universe) ? j[0].universe.length : 0, reason: 'Kein 24h High/Low' };
     }
 
     function scoreItem(r) {
-      const absMove = Math.abs(r.changePct);
-      const stretch = ((r.high - r.low) / r.low) * 100;
+      const absMove = Math.abs(r.changePct), stretch = ((r.high - r.low) / r.low) * 100;
       const distToHighPct = Math.max(0, ((r.high - r.last) / r.high) * 100);
       const distToLowPct = Math.max(0, ((r.last - r.low) / r.low) * 100);
       const movePts = Math.min(40, Math.round((absMove / 50) * 40));
       const stretchPts = Math.min(30, Math.round((stretch / 80) * 30));
       const volPts = r.quoteVol >= 5e8 ? 20 : r.quoteVol >= 1e8 ? 14 : r.quoteVol >= 2e7 ? 8 : 3;
-      const hasFund = Number.isFinite(r.funding);
-      const extPts = Math.min(10, r.exchanges.length * 2 + (hasFund ? 2 : 0));
-      const total = Math.min(100, movePts + stretchPts + volPts + extPts);
-      const setup = r.changePct >= 0 ? 'FADE_SHORT' : 'FADE_LONG';
-      const setupLabel = r.changePct >= 0 ? 'Extrem-Move Up (Fade)' : 'Extrem-Move Down (Fade)';
-      return { total, stretch, distToHighPct, distToLowPct, setup, setupLabel, breakdown: { movePts, stretchPts, volPts, extPts } };
+      const extPts = Math.min(10, r.exchanges.length * 2 + (Number.isFinite(r.funding) ? 2 : 0));
+      return {
+        total: Math.min(100, movePts + stretchPts + volPts + extPts),
+        stretch, distToHighPct, distToLowPct,
+        setup: r.changePct >= 0 ? 'FADE_SHORT' : 'FADE_LONG',
+        setupLabel: r.changePct >= 0 ? 'Up (Fade)' : 'Down (Fade)',
+        breakdown: { movePts, stretchPts, volPts, extPts }
+      };
     }
 
     function reversalVerdict(r) {
       const fundPct = Number.isFinite(r.funding) ? r.funding * 100 : null;
-      if (fundPct == null) return { code: 'NA', tag: 'WARTEN / KEIN TRIGGER', cls: 'text-slate-300 bg-white/5 border-white/15' };
+      if (fundPct == null) return { code: 'NA', tag: 'WARTEN', cls: 'text-slate-300 bg-white/5 border-white/15' };
       const isShortFade = r.changePct > 0;
       const oppositeFunding = isShortFade ? fundPct <= -0.02 : fundPct >= 0.02;
       const sameSideExtreme = isShortFade ? fundPct >= 0.10 : fundPct <= -0.10;
       const nearExtreme = isShortFade ? r.ev.distToHighPct <= MAX_EXTREME_DIST_PCT : r.ev.distToLowPct <= MAX_EXTREME_DIST_PCT;
-      if (r.exchanges.length >= 2 && r.quoteVol >= 5e8 && sameSideExtreme) {
-        return { code: 'TREND', tag: 'VORSICHT: TREND', cls: 'text-amber-300 bg-amber-500/15 border-amber-500/40' };
-      }
-      if (r.ev.stretch >= 50 && nearExtreme && oppositeFunding && (r.exchanges.length >= 2 || r.quoteVol >= 1e8)) {
-        return { code: 'CHECK', tag: 'CHECK: REVERSAL', cls: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40' };
-      }
-      return { code: 'NA', tag: 'WARTEN / KEIN TRIGGER', cls: 'text-slate-300 bg-white/5 border-white/15' };
+      if (r.exchanges.length >= 2 && r.quoteVol >= 5e8 && sameSideExtreme) return { code: 'TREND', tag: 'TREND', cls: 'text-amber-300 bg-amber-500/15 border-amber-500/40' };
+      if (r.ev.stretch >= 50 && nearExtreme && oppositeFunding && (r.exchanges.length >= 2 || r.quoteVol >= 1e8)) return { code: 'CHECK', tag: 'CHECK', cls: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40' };
+      return { code: 'NA', tag: 'WARTEN', cls: 'text-slate-300 bg-white/5 border-white/15' };
     }
 
     function mergeStrict(rawItems) {
@@ -532,73 +566,63 @@
       for (const it of rawItems) {
         if (!isValidStrict(it)) { rejected++; continue; }
         const prev = map.get(it.key);
-        if (!prev) {
-          map.set(it.key, { ...it, exchanges: [it.exchange], bestSource: it.exchange });
-        } else {
+        if (!prev) map.set(it.key, { ...it, exchanges: [it.exchange], bestSource: it.exchange });
+        else {
           if (!prev.exchanges.includes(it.exchange)) prev.exchanges.push(it.exchange);
           if (it.quoteVol > prev.quoteVol) {
-            const nextFunding = Number.isFinite(it.funding) ? it.funding : prev.funding;
             prev.last = it.last; prev.changePct = it.changePct; prev.high = it.high; prev.low = it.low;
             prev.quoteVol = it.quoteVol; prev.bestSource = it.exchange; prev.symbol = it.symbol;
-            prev.funding = nextFunding;
+            if (Number.isFinite(it.funding)) prev.funding = it.funding;
           } else if (!Number.isFinite(prev.funding) && Number.isFinite(it.funding)) prev.funding = it.funding;
         }
       }
-      return {
-        rows: Array.from(map.values()).map(r => {
-          const ev = scoreItem(r);
-          const merged = { ...r, ev };
-          merged.verdict = reversalVerdict(merged);
-          return merged;
-        }),
-        rejected
-      };
+      const rows = Array.from(map.values()).map(r => {
+        const ev = scoreItem(r), merged = { ...r, ev };
+        merged.thermo = calcThermometer(merged, ev);
+        merged.verdict = reversalVerdict(merged);
+        return merged;
+      });
+      saveStageHistory();
+      return { rows, rejected };
     }
 
     function renderHealthBar() {
-      document.getElementById('feed-health-bar').innerHTML = state.feeds.map(f => {
-        if (f.skipped) return `<span class="px-2 py-0.5 rounded bg-slate-500/15 border border-slate-500/40 text-slate-300">SKIP ${esc(f.name)}: ${esc(f.reason)}</span>`;
-        return f.ok
-          ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">OK ${esc(f.name)} (${f.count} · ${esc(f.note)})</span>`
-          : `<span class="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300">FEHLER ${esc(f.name)}: ${esc(f.err)}</span>`;
-      }).join('');
+      document.getElementById('feed-health-bar').innerHTML = state.feeds.map(f => f.skipped
+        ? `<span class="px-2 py-0.5 rounded bg-slate-500/15 border border-slate-500/40 text-slate-300">SKIP ${esc(f.name)}</span>`
+        : f.ok
+          ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">OK ${esc(f.name)} (${f.count})</span>`
+          : `<span class="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300">ERR ${esc(f.name)}</span>`
+      ).join('');
     }
 
     function setLamp(mode, okCount, totalCount, skipCount, sub) {
       const r = document.getElementById('lamp-red'), y = document.getElementById('lamp-yellow'), g = document.getElementById('lamp-green');
       const b = document.getElementById('banner'), t = document.getElementById('status-title');
-      r.className = 'w-3 h-3 rounded-full bg-red-950 border border-red-800/50';
-      y.className = 'w-3 h-3 rounded-full bg-amber-950 border border-amber-800/50';
-      g.className = 'w-3 h-3 rounded-full bg-emerald-950 border border-emerald-800/50';
+      r.className = y.className = g.className = 'w-3 h-3 rounded-full bg-slate-900 border border-white/10';
       document.getElementById('status-badge').textContent = `${okCount}/${totalCount} Strict (${skipCount} Skip)`;
       document.getElementById('quarantine-badge').textContent = `${state.rejected} verworfen`;
       document.getElementById('status-sub').textContent = sub;
       if (mode === 'live') {
         b.className = 'sticky top-0 z-40 border-b border-emerald-500/40 bg-emerald-950/90 backdrop-blur-md';
         g.className = 'w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_10px_#34D399] pulse-dot relative';
-        t.className = 'text-xs sm:text-sm font-bold uppercase text-emerald-300'; t.textContent = `GRÜN: ${okCount}/${totalCount} STRICT LIVE`;
+        t.className = 'text-xs sm:text-sm font-bold uppercase text-emerald-300'; t.textContent = `GRÜN: ${okCount}/${totalCount} LIVE`;
       } else if (mode === 'partial' || mode === 'loading') {
         b.className = 'sticky top-0 z-40 border-b border-amber-500/40 bg-amber-950/90 backdrop-blur-md';
         y.className = 'w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_10px_#FBBF24] pulse-dot relative';
-        t.className = 'text-xs sm:text-sm font-bold uppercase text-amber-300'; t.textContent = mode === 'loading' ? 'GELB: SCANNE...' : 'GELB: TEIL-LIVE';
+        t.className = 'text-xs sm:text-sm font-bold uppercase text-amber-300'; t.textContent = mode === 'loading' ? 'SCANNE...' : 'TEIL-LIVE';
       } else {
         b.className = 'sticky top-0 z-40 border-b border-red-500/50 bg-red-950/95 backdrop-blur-md';
         r.className = 'w-3 h-3 rounded-full bg-red-500 shadow-[0_0_10px_#EF4444] pulse-dot relative';
-        t.className = 'text-xs sm:text-sm font-bold uppercase text-red-300'; t.textContent = 'ROT: KEINE VALIDEN DATEN';
+        t.className = 'text-xs sm:text-sm font-bold uppercase text-red-300'; t.textContent = 'ROT: KEINE DATEN';
       }
     }
 
     async function scanAll(manual = false) {
       if (state.inFlight) return;
       const now = Date.now();
-      if (manual && now - state.lastScanStart < MIN_MANUAL_GAP_MS) {
-        document.getElementById('status-sub').textContent = `Rate-Limit-Schutz: Bitte ${Math.ceil((MIN_MANUAL_GAP_MS - (now - state.lastScanStart)) / 1000)}s warten.`;
-        return;
-      }
-      state.inFlight = true;
-      state.lastScanStart = now;
-      const reloadBtn = document.getElementById('btn-reload');
-      reloadBtn.disabled = true;
+      if (manual && now - state.lastScanStart < MIN_MANUAL_GAP_MS) return;
+      state.inFlight = true; state.lastScanStart = now;
+      const reloadBtn = document.getElementById('btn-reload'); reloadBtn.disabled = true;
       setLamp('loading', 0, 4, 2, `Prüfe Feeds (${state.useProxy ? '/api Proxy' : 'Direkt'})...`);
       const strictSpecs = [['Binance', loadBinance], ['Bybit', loadBybit], ['Bitget', loadBitget], ['Gate.io', loadGate]];
       const skipSpecs = [['OKX', probeOkx], ['Hyperliquid', probeHyperliquid]];
@@ -608,43 +632,31 @@
           Promise.allSettled(skipSpecs.map(([, fn]) => fn()))
         ]);
         const feeds = [], allItems = [];
-        strictRes.forEach((r, i) => {
+        strictRes.forEach((res, i) => {
           const name = strictSpecs[i][0];
-          if (r.status === 'fulfilled' && Array.isArray(r.value?.rows) && r.value.rows.length) {
-            feeds.push({ name, ok: true, count: r.value.rows.length, note: r.value.note || '' });
-            allItems.push(...r.value.rows);
-          } else feeds.push({ name, ok: false, err: formatErr(r.reason) });
+          if (res.status === 'fulfilled' && res.value?.rows?.length) {
+            feeds.push({ name, ok: true, count: res.value.rows.length, note: res.value.note || '' });
+            allItems.push(...res.value.rows);
+          } else feeds.push({ name, ok: false, err: formatErr(res.reason) });
         });
-        skipRes.forEach((r, i) => {
-          const name = skipSpecs[i][0];
-          feeds.push(r.status === 'fulfilled'
-            ? { name, skipped: true, reason: `${r.value.reason} (${r.value.count})` }
-            : { name, skipped: true, reason: `Skip-Probe: ${formatErr(r.reason)}` });
-        });
+        skipRes.forEach((res, i) => feeds.push({ name: skipSpecs[i][0], skipped: true }));
         state.feeds = feeds;
-        const okCount = feeds.filter(f => f.ok).length;
-        const skipCount = feeds.filter(f => f.skipped).length;
+        const okCount = feeds.filter(f => f.ok).length, skipCount = feeds.filter(f => f.skipped).length;
         const merged = mergeStrict(allItems);
         state.rows = merged.rows; state.rejected = merged.rejected;
         state.lastTime = new Date().toLocaleTimeString('de-DE');
         renderHealthBar();
-        if (!okCount || !state.rows.length) setLamp('err', okCount, strictSpecs.length, skipCount, 'Keine Strict-Live-Daten (CORS/Geo-Block? Proxy /api testen).');
-        else if (okCount < strictSpecs.length) setLamp('partial', okCount, strictSpecs.length, skipCount, `Update ${state.lastTime} – ${state.rows.length} valide Pairs (${state.rejected} verworfen).`);
-        else setLamp('live', okCount, strictSpecs.length, skipCount, `Update ${state.lastTime} – Alle 4 Strict-Börsen aktiv.`);
-        render();
-        checkAlarmsAfterScan();
+        if (!okCount || !state.rows.length) setLamp('err', okCount, 4, skipCount, 'Keine Strict-Live-Daten (Proxy /api prüfen).');
+        else if (okCount < 4) setLamp('partial', okCount, 4, skipCount, `Update ${state.lastTime} · ${state.rows.length} Pairs.`);
+        else setLamp('live', okCount, 4, skipCount, `Update ${state.lastTime} · Alle 4 Börsen aktiv.`);
+        checkAlarmsAfterScan(); render();
         if (state.selected && document.getElementById('modal').classList.contains('flex')) openModal(state.selected, true, true);
-      } finally {
-        state.inFlight = false;
-        reloadBtn.disabled = false;
-      }
+      } finally { state.inFlight = false; reloadBtn.disabled = false; }
     }
-
-    const fmtPrice = n => n >= 1 ? '$' + n.toFixed(2) : n >= 0.01 ? '$' + n.toFixed(4) : '$' + n.toFixed(6);
-    const fmtUsd = n => n >= 1e9 ? '$' + (n/1e9).toFixed(2) + 'B' : n >= 1e6 ? '$' + (n/1e6).toFixed(1) + 'M' : '$' + Math.round(n);
 
     function render() {
       const q = document.getElementById('q').value.trim().toLowerCase();
+      const stageFilter = document.getElementById('stage-filter').value;
       const setup = document.getElementById('setup').value;
       const verdictFilter = document.getElementById('verdict-filter').value;
       const sort = document.getElementById('sort').value;
@@ -652,39 +664,63 @@
       const list = state.rows
         .filter(r => {
           if (q && !r.symbol.toLowerCase().includes(q) && !r.key.toLowerCase().includes(q)) return false;
+          if (stageFilter === 'LEAD' && !(r.thermo.pct >= 25 && r.thermo.pct < 75)) return false;
+          if (stageFilter !== 'ALL' && stageFilter !== 'LEAD' && r.thermo.stage !== stageFilter) return false;
           if (setup === 'WATCH' && !state.watch.has(r.key)) return false;
           if (setup !== 'ALL' && setup !== 'WATCH' && r.ev.setup !== setup) return false;
           if (verdictFilter !== 'ALL' && r.verdict.code !== verdictFilter) return false;
           return Math.abs(r.changePct) >= minMove;
         })
-        .sort((a, b) => sort === 'absMove' ? Math.abs(b.changePct) - Math.abs(a.changePct)
-          : sort === 'stretch' ? b.ev.stretch - a.ev.stretch
-          : sort === 'vol' ? b.quoteVol - a.quoteVol : b.ev.total - a.ev.total);
-      const okNames = state.feeds.filter(f => f.ok).map(f => f.name);
+        .sort((a, b) => {
+          const aAl = alarmState.triggered.has(a.key), bAl = alarmState.triggered.has(b.key);
+          if (aAl !== bAl) return aAl ? -1 : 1;
+          if (aAl && bAl) return Math.abs(b.changePct) - Math.abs(a.changePct);
+          if (sort === 'thermo') return b.thermo.pct - a.thermo.pct;
+          return sort === 'absMove' ? Math.abs(b.changePct) - Math.abs(a.changePct)
+            : sort === 'stretch' ? b.ev.stretch - a.ev.stretch
+            : sort === 'vol' ? b.quoteVol - a.quoteVol : b.ev.total - a.ev.total;
+        });
+
       document.getElementById('kpi-count').textContent = `${list.length} / ${state.rows.length}`;
-      document.getElementById('kpi-max').textContent = list[0]?.ev.total ?? 0;
-      document.getElementById('kpi-ex').textContent = `${okNames.length}/4 (${okNames.join(', ') || '-'})`;
+      document.getElementById('kpi-lead').textContent = String(list.filter(r => r.thermo.pct >= 25 && r.thermo.pct < 75).length);
+      document.getElementById('kpi-alarms').textContent = String(list.filter(r => alarmState.triggered.has(r.key)).length);
       document.getElementById('kpi-time').textContent = state.lastTime || '-';
+
       const tb = document.getElementById('tbody');
       if (!list.length) {
-        tb.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">Keine validierten Live-Pairs für diesen Filter.</td></tr>';
+        tb.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">Keine Treffer für diesen Filter.</td></tr>';
         return;
       }
+
+      let rank = 0;
       tb.innerHTML = list.slice(0, 150).map(r => {
-        const pos = r.changePct >= 0;
-        const w = state.watch.has(r.key) ? ' ★' : '';
-        const badge = pos ? 'text-rose-300 bg-rose-500/15 border-rose-500/40' : 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40';
+        const pos = r.changePct >= 0, isAlarm = alarmState.triggered.has(r.key);
+        const pb = calcPullbackTargets(r);
         const fundTxt = Number.isFinite(r.funding) ? `${(r.funding * 100).toFixed(3)}%` : 'N/A';
         return `
-          <tr data-k="${esc(r.key)}" class="hover:bg-terminal-hover cursor-pointer">
-            <td class="py-3 px-3 sm:px-4 font-semibold text-white">${esc(r.symbol)}${esc(w)}<div class="text-[10px] text-slate-500">${esc(r.bestSource)}</div></td>
-            <td class="py-3 px-3 sm:px-4"><div class="flex flex-wrap items-center gap-1"><span class="px-2 py-0.5 rounded text-[11px] border ${badge}">${esc(r.ev.setupLabel)}</span><span class="px-1.5 py-0.5 rounded text-[10px] font-mono border ${r.verdict.cls}">${esc(r.verdict.tag)}</span></div></td>
-            <td class="py-3 px-3 sm:px-4 text-right font-mono">${esc(fmtPrice(r.last))}</td>
-            <td class="py-3 px-3 sm:px-4 text-right font-mono ${pos ? 'text-emerald-400' : 'text-rose-400'}">${pos ? '+' : ''}${r.changePct.toFixed(1)}%</td>
-            <td class="py-3 px-3 sm:px-4 text-right font-mono text-amber-300">${r.ev.stretch.toFixed(1)}%</td>
-            <td class="py-3 px-3 sm:px-4 text-right font-mono text-slate-300">${esc(fmtUsd(r.quoteVol))}</td>
-            <td class="py-3 px-3 sm:px-4 text-right font-mono text-xs text-slate-300">${esc(fundTxt)}<div class="text-[10px] text-slate-500">${esc(r.exchanges.join('+'))}</div></td>
-            <td class="py-3 px-3 sm:px-4 text-right font-mono font-bold text-cyan-300">${r.ev.total}</td>
+          <tr data-k="${esc(r.key)}" class="${isAlarm ? 'bg-amber-500/10 hover:bg-amber-500/15' : 'hover:bg-terminal-hover'} cursor-pointer">
+            <td class="py-2.5 px-3 font-semibold text-white">${esc(r.symbol)}${state.watch.has(r.key) ? ' ★' : ''}<div class="text-[10px] text-slate-500">${esc(r.bestSource)}</div></td>
+            <td class="py-2.5 px-3 min-w-[165px]">
+              <div class="flex items-center justify-between text-[10px] font-mono mb-1 gap-1">
+                <span class="${r.thermo.textCls} font-bold">${r.thermo.pct}% · ${esc(r.thermo.histLabel)}</span>
+                <span class="text-slate-400">${esc(r.thermo.hint)}</span>
+              </div>
+              <div class="thermo-track"><div class="thermo-fill" style="width:${r.thermo.pct}%;background:${r.thermo.barColor}"></div><div class="thermo-ticks"><span></span><span></span><span></span><span></span></div></div>
+              <div class="flex justify-between text-[9px] font-mono text-slate-500 mt-0.5"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+            </td>
+            <td class="py-2.5 px-3">
+              <div class="flex flex-wrap items-center gap-1">
+                ${isAlarm ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-400/20 text-amber-200 border border-amber-400/50">ALARM #${++rank}</span>` : ''}
+                ${isAlarm && pb ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-200 border border-cyan-500/40">~${esc(fmtPrice(pb.mid))}</span>` : ''}
+                <span class="px-1.5 py-0.5 rounded text-[10px] border ${pos ? 'text-rose-300 bg-rose-500/15 border-rose-500/40' : 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40'}">${esc(r.ev.setupLabel)}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono border ${r.verdict.cls}">${esc(r.verdict.tag)}</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-3 text-right font-mono">${esc(fmtPrice(r.last))}</td>
+            <td class="py-2.5 px-3 text-right font-mono ${pos ? 'text-emerald-400' : 'text-rose-400'}">${pos ? '+' : ''}${r.changePct.toFixed(1)}%</td>
+            <td class="py-2.5 px-3 text-right font-mono text-amber-300">${r.ev.stretch.toFixed(1)}%</td>
+            <td class="py-2.5 px-3 text-right font-mono text-xs text-slate-300">${esc(fundTxt)}</td>
+            <td class="py-2.5 px-3 text-right font-mono font-bold text-cyan-300">${r.ev.total}</td>
           </tr>`;
       }).join('');
     }
@@ -692,64 +728,42 @@
     const noteEl = document.getElementById('m-note');
     noteEl.addEventListener('input', () => {
       if (!state.selected) return;
-      state.notes[state.selected] = noteEl.value.slice(0, 500);
-      saveState();
+      state.notes[state.selected] = noteEl.value.slice(0, 500); saveState();
     });
-
-    function buildStopInfo(r) {
-      if (r.changePct >= 0) {
-        if (r.last >= r.high) return { text: `WARNUNG: Preis (${fmtPrice(r.last)}) liegt bereits über/auf 24h-High (${fmtPrice(r.high)}) – Stop neu prüfen.`, warn: true };
-        return { text: `Stop-Orientierung: Über 24h-High (${fmtPrice(r.high)})`, warn: false };
-      }
-      if (r.last <= r.low) return { text: `WARNUNG: Preis (${fmtPrice(r.last)}) liegt bereits unter/auf 24h-Low (${fmtPrice(r.low)}) – Stop neu prüfen.`, warn: true };
-      return { text: `Stop-Orientierung: Unter 24h-Low (${fmtPrice(r.low)})`, warn: false };
-    }
 
     function openModal(k, preserveNote = false, triggerOiFetch = true) {
       const r = state.rows.find(x => x.key === k);
       if (!r) return;
       state.selected = k;
+      alarmState.ackStage.set(k, r.thermo.stage);
       const seq = ++state.oiSeq;
       document.getElementById('m-title').textContent = r.symbol;
       document.getElementById('m-sub').textContent = `${r.ev.setupLabel} · ${r.exchanges.join(' + ')}`;
-      const stopInfo = buildStopInfo(r);
-      const distTxt = r.changePct >= 0 ? `Abstand High: ${r.ev.distToHighPct.toFixed(2)}%` : `Abstand Low: ${r.ev.distToLowPct.toFixed(2)}%`;
+      document.getElementById('m-thermo-box').innerHTML = `
+        <div class="flex items-center justify-between text-xs font-mono">
+          <span class="text-slate-300">Verlauf: <strong>${esc(r.thermo.histLabel)}</strong> (${esc(r.thermo.hint)})</span>
+          <span class="font-bold ${r.thermo.textCls}">${r.thermo.pct}% · ${esc(r.thermo.label)}</span>
+        </div>
+        <div class="thermo-track" style="height:14px;"><div class="thermo-fill" style="width:${r.thermo.pct}%;background:${r.thermo.barColor}"></div><div class="thermo-ticks"><span></span><span></span><span></span><span></span></div></div>
+        <div class="text-[11px] text-slate-400">Nähe <strong>${r.thermo.proxPts}/35</strong> · Spanne <strong>${r.thermo.stretchPts}/25</strong> · Funding <strong>${r.thermo.fundPts}/25</strong> · Liq <strong>${r.thermo.liqPts}/15</strong></div>
+      `;
+      const pb = calcPullbackTargets(r);
       document.getElementById('m-body').innerHTML = `
-        <div class="p-2 rounded border ${r.verdict.cls} font-mono text-[11px]">Vorprüfung (kein Einstiegssignal): <strong>${esc(r.verdict.tag)}</strong></div>
-        <div>Score: Move <strong>${r.ev.breakdown.movePts}/40</strong> · Stretch <strong>${r.ev.breakdown.stretchPts}/30</strong> · Vol <strong>${r.ev.breakdown.volPts}/20</strong> · Feeds/Funding <strong>${r.ev.breakdown.extPts}/10</strong></div>
-        <div>Preis: ${esc(fmtPrice(r.last))} · 24h Spanne: ${esc(fmtPrice(r.low))} – ${esc(fmtPrice(r.high))} · ${esc(distTxt)}</div>
-        <div>Funding: ${Number.isFinite(r.funding) ? (r.funding*100).toFixed(4)+'%' : 'N/A'}</div>
-        <div class="${stopInfo.warn ? 'text-rose-300 font-semibold' : 'text-amber-300'}">${esc(stopInfo.text)}</div>
+        <div class="p-2 rounded border ${r.verdict.cls} font-mono text-[11px]">Vorprüfung: <strong>${esc(r.verdict.tag)}</strong></div>
+        <div>Preis: ${esc(fmtPrice(r.last))} · 24h: ${esc(fmtPrice(r.low))} – ${esc(fmtPrice(r.high))}</div>
+        ${pb ? `<div>Rücklauf-Hilfe: 38,2% <strong>${esc(fmtPrice(pb.f382))}</strong> · 50% <strong>${esc(fmtPrice(pb.f500))}</strong> · 61,8% <strong>${esc(fmtPrice(pb.f618))}</strong></div>` : ''}
+        <div>Funding: ${Number.isFinite(r.funding) ? (r.funding * 100).toFixed(4) + '%' : 'N/A'}</div>
       `;
       const oiBox = document.getElementById('m-oi-box');
-      const oiCacheKey = `${r.key}:${Math.round(r.changePct)}`;
-      if (r.exchanges.includes('Binance')) {
-        const cached = state.oiSession.get(oiCacheKey);
-        if (cached && Date.now() - cached.fetchedAt < 25000) oiBox.textContent = `OI-Check: ${cached.text}`;
-        else if (triggerOiFetch) {
-          oiBox.textContent = 'OI-Check: Lade Binance Open Interest...';
-          fetchBinanceOi(r.key)
-            .then(({ oi }) => {
-              if (state.selected !== k || state.oiSeq !== seq) return;
-              const evOi = evaluateOiCascade(r.key, oi, r.changePct, r.funding);
-              state.oiSession.set(oiCacheKey, { text: evOi.text, fetchedAt: Date.now() });
-              oiBox.textContent = `OI-Check: ${evOi.text}`;
-            })
-            .catch(err => {
-              if (state.selected !== k || state.oiSeq !== seq) return;
-              oiBox.textContent = `OI-Check: N/A (${formatErr(err)})`;
-            });
-        }
-      } else oiBox.textContent = 'OI-Check: N/A (Pair nicht auf Binance gelistet)';
+      if (r.exchanges.includes('Binance') && triggerOiFetch) {
+        oiBox.textContent = 'OI-Check: Lade Binance Open Interest...';
+        fetchBinanceOi(r.key)
+          .then(({ oi }) => { if (state.selected === k && state.oiSeq === seq) oiBox.textContent = 'OI-Check: ' + evaluateOiCascade(r.key, oi, r.changePct, r.funding).text; })
+          .catch(err => { if (state.selected === k && state.oiSeq === seq) oiBox.textContent = 'OI-Check: N/A (' + formatErr(err) + ')'; });
+      } else oiBox.textContent = 'OI-Check: N/A';
 
       const baseSym = r.key.replace(/USDT$/, '');
-      const fundPct = Number.isFinite(r.funding) ? r.funding * 100 : null;
-      const diag = [
-        fundPct != null ? `Funding ${fundPct.toFixed(3)}%.` : 'Kein Funding im Feed.',
-        r.ev.stretch >= 50 ? `Spanne ${r.ev.stretch.toFixed(1)}% – auf Wick-Rejection im 15m/1h warten.` : 'Moderate Spanne.',
-        r.exchanges.length === 1 ? `Single-Exchange (${r.exchanges[0]}) – Tiefe prüfen.` : `${r.exchanges.length} Börsen aktiv.`
-      ];
-      document.getElementById('m-diag').textContent = diag.join(' ');
+      document.getElementById('m-diag').textContent = `${r.exchanges.length} Börse(n) aktiv · Stretch ${r.ev.stretch.toFixed(1)}% · Im Modal quittiert (kein Doppel-Alarm für ${r.thermo.stage}).`;
       document.getElementById('m-news-google').href = `https://news.google.com/search?q=${encodeURIComponent(baseSym + ' crypto')}`;
       document.getElementById('m-news-x').href = `https://x.com/search?q=${encodeURIComponent('$' + baseSym + ' OR ' + baseSym + ' crypto')}`;
       document.getElementById('m-cg').href = `https://www.coingecko.com/en/search?query=${encodeURIComponent(baseSym)}`;
@@ -761,39 +775,38 @@
     }
 
     function applyAutoTimer(sec) {
-      if (state.timer) { clearInterval(state.timer); state.timer = null; }
+      if (state.timer) clearInterval(state.timer);
       state.autoSec = [0, 15, 30, 60].includes(Number(sec)) ? Number(sec) : 0;
       document.getElementById('auto-refresh').value = String(state.autoSec);
       saveState();
       if (state.autoSec > 0) state.timer = setInterval(() => { if (!document.hidden && !state.inFlight) scanAll(false); }, state.autoSec * 1000);
     }
 
-    const proxyBox = document.getElementById('use-proxy');
-    proxyBox.checked = state.useProxy;
-    proxyBox.addEventListener('change', () => {
-      state.useProxy = proxyBox.checked;
-      state.feedCooldowns.clear(); state.feedCalls.clear();
-      saveState(); scanAll(false);
+    document.getElementById('btn-reset-filters').addEventListener('click', () => {
+      ['q','stage-filter','setup','verdict-filter','sort','minMove'].forEach((id, idx) => {
+        const el = document.getElementById(id);
+        el.value = idx === 4 ? 'thermo' : idx === 5 ? '15' : 'ALL';
+      });
+      document.getElementById('q').value = '';
+      render();
     });
 
-    const watchOnlyBox = document.getElementById('alarm-watch-only');
-    watchOnlyBox.checked = state.alarmWatchOnly;
+    const proxyBox = document.getElementById('use-proxy'); proxyBox.checked = state.useProxy;
+    proxyBox.addEventListener('change', () => { state.useProxy = proxyBox.checked; state.feedCooldowns.clear(); state.feedCalls.clear(); saveState(); scanAll(false); });
+    const earlyBox = document.getElementById('alarm-early'); earlyBox.checked = state.alarmEarly;
+    earlyBox.addEventListener('change', () => { state.alarmEarly = earlyBox.checked; saveState(); });
+    const watchOnlyBox = document.getElementById('alarm-watch-only'); watchOnlyBox.checked = state.alarmWatchOnly;
     watchOnlyBox.addEventListener('change', () => { state.alarmWatchOnly = watchOnlyBox.checked; saveState(); });
-
-    const ntfyInput = document.getElementById('ntfy-topic');
-    ntfyInput.value = state.ntfyTopic;
-    ntfyInput.addEventListener('change', () => {
-      state.ntfyTopic = cleanTopic(ntfyInput.value);
-      ntfyInput.value = state.ntfyTopic;
-      saveState();
-    });
+    const ntfyInput = document.getElementById('ntfy-topic'); ntfyInput.value = state.ntfyTopic;
+    ntfyInput.addEventListener('change', () => { state.ntfyTopic = cleanTopic(ntfyInput.value); ntfyInput.value = state.ntfyTopic; saveState(); });
 
     document.getElementById('btn-alarm').addEventListener('click', toggleAlarm);
     document.getElementById('btn-alarm-test').addEventListener('click', testAlarm);
+    document.getElementById('btn-clear-alarms').addEventListener('click', () => { alarmState.triggered.clear(); alarmState.ackStage.clear(); render(); });
     document.getElementById('btn-reload').addEventListener('click', () => scanAll(true));
     document.getElementById('auto-refresh').addEventListener('change', e => applyAutoTimer(e.target.value));
     document.getElementById('q').addEventListener('input', render);
-    ['setup','verdict-filter','sort','minMove'].forEach(id => document.getElementById(id).addEventListener('change', render));
+    ['stage-filter','setup','verdict-filter','sort','minMove'].forEach(id => document.getElementById(id).addEventListener('change', render));
     document.getElementById('tbody').addEventListener('click', e => { const tr = e.target.closest('tr[data-k]'); if (tr) openModal(tr.dataset.k); });
     document.getElementById('m-close').addEventListener('click', () => { const m = document.getElementById('modal'); m.classList.add('hidden'); m.classList.remove('flex'); });
     document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') { e.currentTarget.classList.add('hidden'); e.currentTarget.classList.remove('flex'); } });
@@ -804,9 +817,7 @@
       saveState(); openModal(state.selected, true, false); render();
     });
 
-    updateAlarmButton();
-    applyAutoTimer(state.autoSec);
-    scanAll(false);
+    updateAlarmButton(); applyAutoTimer(state.autoSec); scanAll(false);
   </script>
 </body>
 </html>
