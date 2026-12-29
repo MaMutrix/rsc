@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://fapi.binance.com https://api.bybit.com https://api.bitget.com https://api.gateio.ws https://www.okx.com https://api.hyperliquid.xyz https://ntfy.sh;" />
-  <title>Strict Multi-Exchange Reversal Scanner v20</title>
+  <title>Strict Multi-Exchange Reversal Scanner v21</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.googleapis">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>
@@ -59,7 +59,7 @@
               <span id="status-badge" class="px-2 py-0.5 rounded font-mono text-[11px] bg-black/40 border border-white/15 tabular-nums">0/4 Strict</span>
               <span id="quarantine-badge" class="px-2 py-0.5 rounded font-mono text-[11px] bg-rose-950/60 border border-rose-500/40 text-rose-200 tabular-nums">0 verworfen</span>
             </div>
-            <p id="status-sub" class="text-[11px] sm:text-xs text-slate-200/90 truncate">v20 · 25-%-Thermometer mit Stufen-Verlauf &amp; Quittierung.</p>
+            <p id="status-sub" class="text-[11px] sm:text-xs text-slate-200/90 truncate">v21 · Dynamische Alarm-Bereinigung (abgekühlte Coins rutschen sofort ab).</p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
@@ -100,7 +100,7 @@
     <header class="rounded-2xl bg-terminal-card/90 border border-terminal-border p-4 space-y-3">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
         <div>
-          <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-white">Reversal Scanner v20</h1>
+          <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-white">Reversal Scanner v21</h1>
           <p class="text-xs text-slate-400">25-%-Stufen: S1 (0–24%) · S2 (25–49% Vorlauf) · S3 (50–74% Heiß) · S4 (75–100% Extrem).</p>
         </div>
         <button id="btn-reset-filters" type="button" class="self-start md:self-auto px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10">Filter zurücksetzen</button>
@@ -152,7 +152,7 @@
         <div id="kpi-lead" class="text-lg sm:text-xl font-bold font-mono text-amber-300 mt-0.5 tabular-nums">0</div>
       </div>
       <div class="p-3 rounded-xl bg-terminal-card border border-terminal-border">
-        <div class="text-[10px] uppercase tracking-wider text-slate-400">Alarm-Coins</div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Aktive Alarme</div>
         <div id="kpi-alarms" class="text-lg sm:text-xl font-bold font-mono text-rose-300 mt-0.5 tabular-nums">0</div>
       </div>
       <div class="p-3 rounded-xl bg-terminal-card border border-terminal-border">
@@ -219,7 +219,7 @@
   </div>
 
   <script>
-    const KEY = 'strict_liq_multi_v20';
+    const KEY = 'strict_liq_multi_v21';
     const OI_KEY = 'strict_liq_oi_snap_v3';
     const STAGE_KEY = 'strict_liq_stage_hist_v1';
     const MIN_MANUAL_GAP_MS = 3000;
@@ -229,6 +229,7 @@
     const OI_MIN_BASELINE_MS = 60000;
     const MAX_EXTREME_DIST_PCT = 4.0;
     const ALARM_COOLDOWN_MS = 5 * 60 * 1000;
+    const ALARM_ACTIVE_TTL_MS = 30 * 60 * 1000;
 
     const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     const cleanTopic = s => String(s || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
@@ -320,6 +321,25 @@
 
     const fmtPrice = n => n >= 1 ? '$' + n.toFixed(2) : n >= 0.01 ? '$' + n.toFixed(4) : '$' + n.toFixed(6);
 
+    function isRowAlarmEligible(r) {
+      if (!r) return false;
+      if (state.alarmWatchOnly && !state.watch.has(r.key)) return false;
+      if (r.verdict?.code === 'CHECK') return true;
+      return state.alarmEarly && r.thermo && r.thermo.pct >= 50;
+    }
+
+    function syncTriggeredAlarms() {
+      const now = Date.now();
+      const rowMap = new Map(state.rows.map(r => [r.key, r]));
+      for (const [key, entry] of alarmState.triggered.entries()) {
+        const row = rowMap.get(key);
+        const expired = !entry || (now - entry.ts > ALARM_ACTIVE_TTL_MS);
+        if (!row || expired || !isRowAlarmEligible(row)) {
+          alarmState.triggered.delete(key);
+        }
+      }
+    }
+
     function updateAlarmButton() {
       const btn = document.getElementById('btn-alarm');
       btn.textContent = state.alarmEnabled ? 'Alarm: An' : 'Alarm: Aus';
@@ -398,14 +418,11 @@
     }
 
     function checkAlarmsAfterScan() {
+      syncTriggeredAlarms();
       if (!state.alarmEnabled) return;
       const hits = state.rows
-        .filter(r => {
-          if (state.alarmWatchOnly && !state.watch.has(r.key)) return false;
-          if (r.verdict?.code === 'CHECK') return true;
-          return state.alarmEarly && r.thermo && r.thermo.pct >= 50;
-        })
-        .sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
+        .filter(isRowAlarmEligible)
+        .sort((a, b) => (b.thermo.pct - a.thermo.pct) || (Math.abs(b.changePct) - Math.abs(a.changePct)));
       hits.slice(0, 3).forEach(r => triggerCoinAlarm(r, false));
     }
 
@@ -655,6 +672,7 @@
     }
 
     function render() {
+      syncTriggeredAlarms();
       const q = document.getElementById('q').value.trim().toLowerCase();
       const stageFilter = document.getElementById('stage-filter').value;
       const setup = document.getElementById('setup').value;
@@ -674,7 +692,11 @@
         .sort((a, b) => {
           const aAl = alarmState.triggered.has(a.key), bAl = alarmState.triggered.has(b.key);
           if (aAl !== bAl) return aAl ? -1 : 1;
-          if (aAl && bAl) return Math.abs(b.changePct) - Math.abs(a.changePct);
+          if (aAl && bAl) {
+            const pctDiff = Math.abs(b.changePct) - Math.abs(a.changePct);
+            if (pctDiff !== 0) return pctDiff;
+            return b.thermo.pct - a.thermo.pct;
+          }
           if (sort === 'thermo') return b.thermo.pct - a.thermo.pct;
           return sort === 'absMove' ? Math.abs(b.changePct) - Math.abs(a.changePct)
             : sort === 'stretch' ? b.ev.stretch - a.ev.stretch
@@ -794,9 +816,9 @@
     const proxyBox = document.getElementById('use-proxy'); proxyBox.checked = state.useProxy;
     proxyBox.addEventListener('change', () => { state.useProxy = proxyBox.checked; state.feedCooldowns.clear(); state.feedCalls.clear(); saveState(); scanAll(false); });
     const earlyBox = document.getElementById('alarm-early'); earlyBox.checked = state.alarmEarly;
-    earlyBox.addEventListener('change', () => { state.alarmEarly = earlyBox.checked; saveState(); });
+    earlyBox.addEventListener('change', () => { state.alarmEarly = earlyBox.checked; saveState(); render(); });
     const watchOnlyBox = document.getElementById('alarm-watch-only'); watchOnlyBox.checked = state.alarmWatchOnly;
-    watchOnlyBox.addEventListener('change', () => { state.alarmWatchOnly = watchOnlyBox.checked; saveState(); });
+    watchOnlyBox.addEventListener('change', () => { state.alarmWatchOnly = watchOnlyBox.checked; saveState(); render(); });
     const ntfyInput = document.getElementById('ntfy-topic'); ntfyInput.value = state.ntfyTopic;
     ntfyInput.addEventListener('change', () => { state.ntfyTopic = cleanTopic(ntfyInput.value); ntfyInput.value = state.ntfyTopic; saveState(); });
 
